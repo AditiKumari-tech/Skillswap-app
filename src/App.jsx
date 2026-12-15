@@ -4,7 +4,11 @@ import { MentorDeskView } from './components/MentorDeskView';
 import { MySessionsView } from './components/MySessionsView';
 import { TopBar } from './components/TopBar';
 import { WalletView } from './components/WalletView';
-import { ROLL_NUMBER, STARTING_CREDITS, getEffectiveSlotStatus } from './store/skillSwapRules';
+import {
+  BOOKING_STATUS,
+  ROLL_NUMBER,
+  STARTING_CREDITS,
+} from './store/skillSwapRules';
 import { SkillSwapProvider, useSkillSwap } from './store/SkillSwapContext';
 import { formatDateTime } from './utils/formatTime';
 
@@ -21,27 +25,23 @@ function SkillSwapShell() {
   const [activeTab, setActiveTab] = useState('marketplace');
 
   const tabCounts = useMemo(() => {
-    const openMarketplace = state.slots.filter(
-      (s) => getEffectiveSlotStatus(s, now) === 'open'
-    ).length;
-
-    const myConfirmedBookings = state.bookings.filter(
+    const myBookedSessions = state.bookings.filter(
       (b) =>
-        b.status === 'confirmed' &&
+        b.status === BOOKING_STATUS.BOOKED &&
         (b.learnerId === activeMember.id || b.mentorId === activeMember.id)
     ).length;
 
-    const mentorConfirmed = state.bookings.filter(
-      (b) => b.status === 'confirmed' && b.mentorId === activeMember.id
+    const mentorBooked = state.bookings.filter(
+      (b) => b.status === BOOKING_STATUS.BOOKED && b.mentorId === activeMember.id
     ).length;
 
     return {
-      marketplace: openMarketplace,
+      marketplace: state.offers.length,
       wallet: activeWallet.balance,
-      sessions: myConfirmedBookings,
-      mentor: mentorConfirmed,
+      sessions: myBookedSessions,
+      mentor: mentorBooked,
     };
-  }, [state.slots, state.bookings, activeMember.id, activeWallet.balance, now]);
+  }, [state.offers.length, state.bookings, activeMember.id, activeWallet.balance]);
 
   return (
     <div className="app-shell">
@@ -55,9 +55,9 @@ function SkillSwapShell() {
             </h2>
             <p className="hero-desc">
               Swap 1-on-1 skills using peer time credits. Every member starts with{' '}
-              <strong>{STARTING_CREDITS} credits</strong>; balances are computed live from the
-              ledger, free cancellation applies ≥2 hours before start, and mentor credits release
-              upon completion.
+              <strong>{STARTING_CREDITS} credits</strong>; balances always equal 10 + sum(ledger),
+              max 3 active bookings per learner, ≥2h cancel = 100% refund (&lt;2h = 50% floored),
+              and mentor credits release only on completion.
             </p>
           </div>
 

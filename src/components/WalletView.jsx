@@ -5,10 +5,9 @@ import { useSkillSwap } from '../store/SkillSwapContext';
 import { formatDateTime } from '../utils/formatTime';
 
 const TYPE_LABELS = {
-  booking_debit: { label: 'Booking Debit', badgeClass: 'badge-rose' },
-  session_earned: { label: 'Session Earned', badgeClass: 'badge-emerald' },
-  cancellation_refund: { label: 'Cancel Refund', badgeClass: 'badge-primary' },
-  late_cancel_compensation: { label: 'Late Cancel Fee', badgeClass: 'badge-amber' },
+  booking_debit: { label: 'Booking', badgeClass: 'badge-rose' },
+  session_earned: { label: 'Earning', badgeClass: 'badge-emerald' },
+  cancellation_refund: { label: 'Refund', badgeClass: 'badge-primary' },
 };
 
 export function WalletView() {
@@ -23,7 +22,7 @@ export function WalletView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <CheckCircle2 size={18} />
           <span>
-            <strong>Balance Invariant Verified for {activeMember.name}:</strong> Always computed as{' '}
+            <strong>Balance Invariant Verified for {activeMember.name}:</strong> Always equals{' '}
             <code>{STARTING_CREDITS} starting credits + sum(ledger entries)</code>
           </span>
         </div>
@@ -42,25 +41,25 @@ export function WalletView() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-label">Starting Grant</div>
+          <div className="stat-label">Starting Credits</div>
           <div className="stat-value">{activeWallet.startingCredits} cr</div>
-          <div className="stat-note">Base credits per demo member</div>
+          <div className="stat-note">Base grant per member</div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-label">Held in Escrow</div>
+          <div className="stat-label">Booked Escrow</div>
           <div className="stat-value" style={{ color: 'var(--amber)' }}>
             {activeWallet.inEscrow} cr
           </div>
-          <div className="stat-note">Active bookings awaiting completion</div>
+          <div className="stat-note">Active Booked learner sessions</div>
         </div>
 
         <div className="stat-card">
-          <div className="stat-label">Pending Mentor Earnings</div>
+          <div className="stat-label">Pending Earnings</div>
           <div className="stat-value" style={{ color: 'var(--emerald)' }}>
             +{activeWallet.pendingEarnings} cr
           </div>
-          <div className="stat-note">Released when you complete sessions</div>
+          <div className="stat-note">Credited only upon mentor completion</div>
         </div>
       </div>
 
@@ -77,9 +76,10 @@ export function WalletView() {
             <table className="ledger-table">
               <thead>
                 <tr>
-                  <th>Date & Time</th>
+                  <th>Date</th>
                   <th>Type</th>
-                  <th>Description</th>
+                  <th>Related Session</th>
+                  <th>Details</th>
                   <th style={{ textAlign: 'right' }}>Amount</th>
                 </tr>
               </thead>
@@ -98,7 +98,15 @@ export function WalletView() {
                       <td>
                         <span className={`badge ${meta.badgeClass}`}>{meta.label}</span>
                       </td>
-                      <td>{entry.description}</td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{entry.sessionTitle || 'Session'}</div>
+                        {entry.bookingId && (
+                          <div style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-soft)' }}>
+                            {entry.bookingId}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>{entry.description}</td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <span className={isPositive ? 'amount-pos' : 'amount-neg'}>
                           {isPositive ? (

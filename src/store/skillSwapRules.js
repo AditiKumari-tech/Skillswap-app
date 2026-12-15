@@ -765,29 +765,35 @@ export function getMemberWalletSummary(state, memberId) {
   };
 }
 
-function findMemberTimeConflict(state, memberId, startTime, endTime, ignoreSlotId = null) {
-  // Check slots the member is mentoring (open or booked)
+function findMentorScheduleConflict(state, memberId, startTime, endTime) {
   const mentorConflict = state.slots.find(
     (s) =>
-      s.id !== ignoreSlotId &&
       s.mentorId === memberId &&
       (s.status === 'open' || s.status === 'booked') &&
       intervalsOverlap(s.startTime, s.endTime, startTime, endTime)
   );
   if (mentorConflict) {
     const offer = getOfferById(state, mentorConflict.offerId);
-    return { slot: mentorConflict, title: offer ? offer.title : 'Mentoring session' };
+    return { slot: mentorConflict, title: offer ? offer.title : 'Mentoring slot' };
   }
+  return findActiveSessionConflict(state, memberId, startTime, endTime);
+}
 
-  // Check active Booked sessions where member is learner
-  const learnerBookings = state.bookings.filter(
-    (b) => b.learnerId === memberId && b.status === BOOKING_STATUS.BOOKED
+function findActiveSessionConflict(state, memberId, startTime, endTime, ignoreSlotId = null) {
+  const activeBookings = state.bookings.filter(
+    (b) =>
+      b.status === BOOKING_STATUS.BOOKED &&
+      (b.learnerId === memberId || b.mentorId === memberId)
   );
-  for (const booking of learnerBookings) {
+  for (const booking of activeBookings) {
     const slot = getSlotById(state, booking.slotId);
-    if (slot && slot.id !== ignoreSlotId && intervalsOverlap(slot.startTime, slot.endTime, startTime, endTime)) {
+    if (
+      slot &&
+      slot.id !== ignoreSlotId &&
+      intervalsOverlap(slot.startTime, slot.endTime, startTime, endTime)
+    ) {
       const offer = getOfferById(state, booking.offerId);
-      return { slot, title: offer ? offer.title : 'Booked session' };
+      return { slot, title: offer ? offer.title : 'Active session' };
     }
   }
   return null;
@@ -847,7 +853,7 @@ export function canBookSlot(state, slotId, learnerId, now = Date.now()) {
   }
 
   // (d) Overlapping active session time
-  const conflict = findMemberTimeConflict(state, learnerId, slot.startTime, slot.endTime, slot.id);
+  const conflict = findActiveSessionConflict(state, learnerId, slot.startTime, slot.endTime, slot.id);
   if (conflict) {
     return {
       ok: false,
@@ -995,7 +1001,7 @@ export function canCreateOffer(state, mentorId, input, now = Date.now()) {
     const endTime = startTime + durationMinutes * MINUTE;
 
     // Check overlap against existing mentor schedule
-    const existingConflict = findMemberTimeConflict(state, mentorId, startTime, endTime);
+    const existingConflict = findMentorScheduleConflict(state, mentorId, startTime, endTime);
     if (existingConflict) {
       return {
         ok: false,

@@ -1,14 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   STORAGE_KEY,
+  STORE_VERSION,
   bookSlot as ruleBookSlot,
   cancelBooking as ruleCancelBooking,
   completeBooking as ruleCompleteBooking,
+  createOffer as ruleCreateOffer,
   createSeedState,
-
   getMemberBalance,
   getMemberLedger,
   getMemberWalletSummary,
+  rateBooking as ruleRateBooking,
   switchActiveMember as ruleSwitchActiveMember,
   withdrawOpenSlot as ruleWithdrawOpenSlot,
 } from './skillSwapRules';
@@ -19,18 +21,20 @@ function isValidStoreShape(parsed) {
   return (
     parsed &&
     typeof parsed === 'object' &&
-    parsed.version === 2 &&
+    parsed.version === STORE_VERSION &&
     Array.isArray(parsed.members) &&
     parsed.members.length > 0 &&
-    Array.isArray(parsed.slots) &&
-    parsed.slots.every(
-      (s) =>
-        (s.durationMinutes === 30 || s.durationMinutes === 60) &&
-        typeof s.level === 'string' &&
-        typeof s.rating === 'number' &&
-        s.creditCost >= 1 &&
-        s.creditCost <= 5
+    Array.isArray(parsed.offers) &&
+    parsed.offers.length > 0 &&
+    parsed.offers.every(
+      (o) =>
+        (o.durationMinutes === 30 || o.durationMinutes === 60) &&
+        typeof o.level === 'string' &&
+        o.creditCost >= 1 &&
+        o.creditCost <= 5
     ) &&
+    Array.isArray(parsed.slots) &&
+    parsed.slots.every((s) => s.durationMinutes === 30 || s.durationMinutes === 60) &&
     Array.isArray(parsed.bookings) &&
     Array.isArray(parsed.ledger) &&
     typeof parsed.activeMemberId === 'string' &&
@@ -71,7 +75,6 @@ export function SkillSwapProvider({ children }) {
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState(null);
 
-  // Live clock tick using real current time
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
@@ -79,15 +82,13 @@ export function SkillSwapProvider({ children }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Keep localStorage synced whenever state changes
   useEffect(() => {
     persistState(state);
   }, [state]);
 
-  // Auto-dismiss toast notifications
   useEffect(() => {
     if (!toast) return undefined;
-    const timeout = window.setTimeout(() => setToast(null), 4200);
+    const timeout = window.setTimeout(() => setToast(null), 5000);
     return () => window.clearTimeout(timeout);
   }, [toast]);
 
@@ -144,9 +145,8 @@ export function SkillSwapProvider({ children }) {
     [runTransition]
   );
 
-  const
-= useCallback(
-    (input) => runTransition((prev, ts) => ruleCreateSlot(prev, prev.activeMemberId, input, ts)),
+  const createOffer = useCallback(
+    (input) => runTransition((prev, ts) => ruleCreateOffer(prev, prev.activeMemberId, input, ts)),
     [runTransition]
   );
 
@@ -169,6 +169,12 @@ export function SkillSwapProvider({ children }) {
   const completeBooking = useCallback(
     (bookingId) =>
       runTransition((prev, ts) => ruleCompleteBooking(prev, bookingId, prev.activeMemberId, ts)),
+    [runTransition]
+  );
+
+  const rateBooking = useCallback(
+    (bookingId, score) =>
+      runTransition((prev, ts) => ruleRateBooking(prev, bookingId, prev.activeMemberId, score, ts)),
     [runTransition]
   );
 
@@ -197,11 +203,12 @@ export function SkillSwapProvider({ children }) {
       toast,
       dismissToast: () => setToast(null),
       switchMember,
-: ruleCreateSlot,
+      createOffer,
       withdrawSlot,
       bookSlot,
       cancelBooking,
       completeBooking,
+      rateBooking,
       resetDemo,
     }),
     [
@@ -213,11 +220,12 @@ export function SkillSwapProvider({ children }) {
       memberBalances,
       toast,
       switchMember,
-: ruleCreateSlot,
+      createOffer,
       withdrawSlot,
       bookSlot,
       cancelBooking,
       completeBooking,
+      rateBooking,
       resetDemo,
     ]
   );
